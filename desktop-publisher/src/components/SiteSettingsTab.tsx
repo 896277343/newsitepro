@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { RefreshCw, Save, Sliders } from "lucide-react";
-import { ALL_LOCALES, type SiteProfile, type SiteSettings } from "../types";
+import { Plus, RefreshCw, Save, Sliders } from "lucide-react";
+import { ALL_LOCALES, type CustomLocaleItem, type SiteProfile, type SiteSettings } from "../types";
 import { fetchSiteSettings, updateSiteSettings } from "../lib/api";
 
 type Props = {
@@ -12,6 +12,10 @@ export function SiteSettingsTab({ site, onNotify }: Props) {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [socialInput, setSocialInput] = useState("");
   const [glossaryInput, setGlossaryInput] = useState("");
+  const [newCode, setNewCode] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newRegion, setNewRegion] = useState("");
+  const [newRtl, setNewRtl] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -43,6 +47,43 @@ export function SiteSettingsTab({ site, onNotify }: Props) {
       : [...settings.publishedLocales, code];
     setSettings({ ...settings, publishedLocales: next });
   }
+
+  function addCustomLocale() {
+    if (!settings) return;
+    const code = newCode.trim().toLowerCase();
+    if (!/^[a-z]{2,3}(-[a-z]{2})?$/.test(code)) {
+      onNotify("语言代码格式如 vi / th / pl / zh-tw（2-3位字母）", false);
+      return;
+    }
+    const customList = settings.customLocales || [];
+    if (!ALL_LOCALES.some((l) => l.code === code) && !customList.some((l) => l.code === code)) {
+      const item: CustomLocaleItem = {
+        code,
+        name: newName.trim() || code.toUpperCase(),
+        region: newRegion.trim() || "Custom",
+        dir: newRtl ? "rtl" : "ltr",
+      };
+      setSettings({
+        ...settings,
+        customLocales: [...customList, item],
+        publishedLocales: settings.publishedLocales.includes(code)
+          ? settings.publishedLocales
+          : [...settings.publishedLocales, code],
+      });
+    } else if (!settings.publishedLocales.includes(code)) {
+      setSettings({ ...settings, publishedLocales: [...settings.publishedLocales, code] });
+    }
+    setNewCode("");
+    setNewName("");
+    setNewRegion("");
+    setNewRtl(false);
+    onNotify(`已添加并勾选语言 ${code.toUpperCase()}，点击右上角「保存并立即同步到前端」生效`);
+  }
+
+  const mergedLocales: CustomLocaleItem[] = [
+    ...ALL_LOCALES,
+    ...(settings?.customLocales || []).filter((c) => !ALL_LOCALES.some((b) => b.code === c.code)),
+  ];
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -114,8 +155,8 @@ export function SiteSettingsTab({ site, onNotify }: Props) {
           <Sliders className="h-4 w-4" />
           <span>开放国家 / 语种控制（勾选后自动更新导航、Hreflang 与 Sitemap）</span>
         </div>
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          {ALL_LOCALES.map((loc) => {
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {mergedLocales.map((loc) => {
             const checked = settings.publishedLocales.includes(loc.code);
             return (
               <label
@@ -133,13 +174,56 @@ export function SiteSettingsTab({ site, onNotify }: Props) {
                   onChange={() => toggleLocale(loc.code)}
                   className="accent-orange-500"
                 />
-                <div>
-                  <div className="font-semibold uppercase">{loc.code}</div>
+                <div className="min-w-0">
+                  <div className="truncate font-semibold">{loc.code.toUpperCase()} · {loc.name}</div>
                   <div className="text-[11px] text-slate-400">{loc.region}</div>
                 </div>
               </label>
             );
           })}
+        </div>
+
+        {/* Add Custom Language */}
+        <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-800 pt-4">
+          <label className="text-[11px] text-slate-400">
+            自定义语言代码
+            <input
+              value={newCode}
+              onChange={(e) => setNewCode(e.target.value)}
+              placeholder="如 ms / uk / fa"
+              className="mt-1 block w-28 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white"
+            />
+          </label>
+          <label className="text-[11px] text-slate-400">
+            显示名称
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="如 Bahasa Melayu"
+              className="mt-1 block w-40 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+            />
+          </label>
+          <label className="text-[11px] text-slate-400">
+            国家/地区
+            <input
+              value={newRegion}
+              onChange={(e) => setNewRegion(e.target.value)}
+              placeholder="如 Malaysia"
+              className="mt-1 block w-32 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+            />
+          </label>
+          <label className="flex items-center gap-1.5 pb-2 text-xs text-slate-300">
+            <input type="checkbox" checked={newRtl} onChange={(e) => setNewRtl(e.target.checked)} className="accent-orange-500" />
+            <span>从右向左 (RTL)</span>
+          </label>
+          <button
+            type="button"
+            onClick={addCustomLocale}
+            className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>添加语言</span>
+          </button>
         </div>
       </div>
 

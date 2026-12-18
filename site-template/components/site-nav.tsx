@@ -11,6 +11,7 @@ type NavProps = {
   logoText: string;
   locale: string;
   publishedLocales: string[];
+  customLocales?: Array<{ code: string; name: string; region: string; dir?: "ltr" | "rtl" }>;
   labels: {
     home: string;
     products: string;
@@ -22,7 +23,7 @@ type NavProps = {
   };
 };
 
-export function SiteNav({ brandName, logoText, locale, publishedLocales, labels }: NavProps) {
+export function SiteNav({ brandName, logoText, locale, publishedLocales, customLocales, labels }: NavProps) {
   const pathname = usePathname();
   const langRef = useRef<HTMLDetailsElement>(null);
   const mobileRef = useRef<HTMLDetailsElement>(null);
@@ -73,9 +74,9 @@ export function SiteNav({ brandName, logoText, locale, publishedLocales, labels 
                 <Globe className="h-4 w-4 text-orange-400" />
                 <span>{locale}</span>
               </summary>
-              <div className="absolute right-0 top-[calc(100%+0.5rem)] z-50 min-w-40 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-900 shadow-xl">
+              <div className="absolute right-0 top-[calc(100%+0.5rem)] z-50 max-h-72 min-w-40 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1.5 text-slate-900 shadow-xl">
                 {publishedLocales.map((code) => {
-                  const meta = getLocaleMeta(code);
+                  const meta = getLocaleMeta(code, customLocales);
                   return (
                     <Link
                       key={code}

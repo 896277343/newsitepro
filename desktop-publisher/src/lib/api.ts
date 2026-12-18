@@ -234,6 +234,117 @@ function extractJsonBlock(raw: string): Record<string, unknown> {
   throw new Error("AI response did not contain valid JSON");
 }
 
+// --- Dual-protocol AI caller (supports both /v1/chat/completions AND OpenAI native /v1/responses) ---
+
+function extractResponsesApiText(json: unknown): string | null {
+  if (!json || typeof json !== "object") return null;
+  const obj = json as Record<string, unknown>;
+  if (typeof obj.output_text === "string" && obj.output_text.trim()) {
+    return obj.output_text;
+  }
+  if (Array.isArray(obj.output)) {
+    const chunks: string[] = [];
+    for (const item of obj.output) {
+      if (!item || typeof item !== "object") continue;
+      const content = (item as Record<string, unknown>).content;
+      if (Array.isArray(content)) {
+        for (const part of content) {
+          if (part && typeof part === "object" && typeof (part as Record<string, unknown>).text === "string") {
+            chunks.push(String((part as Record<string, unknown>).text));
+          }
+        }
+      }
+    }
+    if (chunks.length > 0) return chunks.join("\n");
+  }
+  return null;
+}
+
+async function callAiText(options: {
+  apiUrl: string;
+  apiKey: string;
+  model: string;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature?: number;
+  isFastGpt?: boolean;
+}): Promise<string> {
+  let url = options.apiUrl.trim().replace(/\/$/, "");
+  if (!/\/(chat\/completions|responses)$/i.test(url)) {
+    url = `${url}/chat/completions`;
+  }
+
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${options.apiKey.trim()}`,
+  };
+
+  const callResponses = async (targetUrl: string) => {
+    const res = await httpRequest({
+      url: targetUrl,
+      method: "POST",
+      headers,
+      body: {
+        model: options.model || "gpt-4o-mini",
+        instructions: options.systemPrompt,
+        input: options.userPrompt,
+      },
+      timeoutMs: 120000,
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${res.text.slice(0, 240)}`);
+    }
+    const text =
+      extractResponsesApiText(res.json) ||
+      (res.json as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]?.message?.content;
+    if (!text) throw new Error("Responses API returned empty content.");
+    return text;
+  };
+
+  // Direct Responses API URL
+  if (/\/responses$/i.test(url)) {
+    return callResponses(url);
+  }
+
+  // Try Chat Completions first
+  const chatBody: Record<string, unknown> = {
+    model: options.model || "gpt-4o-mini",
+    temperature: options.temperature ?? 0.3,
+    stream: false,
+    messages: [
+      { role: "system", content: options.systemPrompt },
+      { role: "user", content: options.userPrompt },
+    ],
+  };
+  if (options.isFastGpt) chatBody.detail = false;
+
+  const res = await httpRequest({
+    url,
+    method: "POST",
+    headers,
+    body: chatBody,
+    timeoutMs: 120000,
+  });
+
+  // Auto-fallback to /responses if the gateway only supports the native Responses API
+  if (!res.ok && (res.status === 404 || /unsupported_endpoint|Responses service/i.test(res.text))) {
+    const responsesUrl = url.replace(/\/chat\/completions$/i, "/responses");
+    return callResponses(responsesUrl);
+  }
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}: ${res.text.slice(0, 240)}`);
+  }
+
+  const content =
+    (res.json as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]?.message?.content ||
+    extractResponsesApiText(res.json);
+  if (!content) {
+    throw new Error("AI API returned empty message content.");
+  }
+  return content;
+}
+
 export async function generateArticleWithAi(
   ai: AiWriterConfig,
   topic: string
@@ -261,40 +372,15 @@ Respond ONLY with a valid JSON object containing:
   "contentHtml": "<h2>...</h2><p>...</p>..."
 }`;
 
-  const body: Record<string, unknown> = {
+  const content = await callAiText({
+    apiUrl: ai.apiUrl,
+    apiKey: ai.apiKey,
     model: ai.model || "gpt-4o-mini",
+    systemPrompt: ai.rolePrompt,
+    userPrompt,
     temperature: ai.temperature ?? 0.5,
-    stream: false,
-    messages: [
-      { role: "system", content: ai.rolePrompt },
-      { role: "user", content: userPrompt },
-    ],
-  };
-
-  // FastGPT supports `detail: false`
-  if (ai.providerType === "fastgpt") {
-    body.detail = false;
-  }
-
-  const res = await httpRequest({
-    url: ai.apiUrl,
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${ai.apiKey}`,
-    },
-    body,
-    timeoutMs: 120000,
+    isFastGpt: ai.providerType === "fastgpt",
   });
-
-  if (!res.ok) {
-    throw new Error(`AI API Error HTTP ${res.status}: ${res.text.slice(0, 200)}`);
-  }
-
-  const content = (res.json as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("AI API returned empty message content.");
-  }
 
   try {
     const parsed = extractJsonBlock(content);
@@ -307,7 +393,6 @@ Respond ONLY with a valid JSON object containing:
       tags: Array.isArray(parsed.tags) ? parsed.tags.map(String) : [],
     };
   } catch {
-    // Fallback if FastGPT returned plain Markdown/HTML instead of JSON
     return {
       title: topic,
       excerpt: content.replace(/<[^>]+>/g, " ").slice(0, 160).trim(),
@@ -338,30 +423,15 @@ Rules:
 3. Preserve any HTML tags (<h2>, <p>, <strong>, <a>, etc.) intact.
 4. Return ONLY valid JSON.`;
 
-  const res = await httpRequest({
-    url: cfg.apiUrl,
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${cfg.apiKey}`,
-    },
-    body: {
-      model: cfg.model || "gpt-4o-mini",
-      temperature: cfg.temperature ?? 0.2,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: JSON.stringify(payload) },
-      ],
-    },
-    timeoutMs: 120000,
+  const content = await callAiText({
+    apiUrl: cfg.apiUrl,
+    apiKey: cfg.apiKey,
+    model: cfg.model || "gpt-4o-mini",
+    systemPrompt,
+    userPrompt: JSON.stringify(payload),
+    temperature: cfg.temperature ?? 0.2,
   });
 
-  if (!res.ok) {
-    throw new Error(`Translation AI HTTP ${res.status}: ${res.text.slice(0, 200)}`);
-  }
-
-  const content = (res.json as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Empty translation response.");
   const parsed = extractJsonBlock(content);
   const out: Record<string, string> = {};
   for (const key of Object.keys(payload)) {

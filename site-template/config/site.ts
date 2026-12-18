@@ -14,6 +14,7 @@ export type SiteSettings = {
   socialLinks: string[];
   defaultLocale: string;
   publishedLocales: string[];
+  customLocales?: Array<{ code: string; name: string; region: string; dir?: "ltr" | "rtl" }>;
   seo: {
     titleSuffix: string;
     defaultOgImage: string;

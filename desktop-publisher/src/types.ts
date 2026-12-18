@@ -27,6 +27,13 @@ export type ArticleRecord = {
   locales: Record<string, ArticleLocaleContent>;
 };
 
+export type CustomLocaleItem = {
+  code: string;
+  name: string;
+  region: string;
+  dir?: "ltr" | "rtl";
+};
+
 export type SiteSettings = {
   brandName: string;
   legalName: string;
@@ -43,6 +50,7 @@ export type SiteSettings = {
   socialLinks: string[];
   defaultLocale: string;
   publishedLocales: string[];
+  customLocales?: CustomLocaleItem[];
   seo: {
     titleSuffix: string;
     defaultOgImage: string;
@@ -107,17 +115,23 @@ export type StudioState = {
   logs: PublishLog[];
 };
 
-export const ALL_LOCALES = [
-  { code: "en", name: "English (英文)", region: "Global" },
-  { code: "de", name: "Deutsch (德语)", region: "Germany" },
-  { code: "es", name: "Español (西语)", region: "Spain / LATAM" },
-  { code: "ru", name: "Русский (俄语)", region: "Russia / CIS" },
-  { code: "ko", name: "한국어 (韩语)", region: "South Korea" },
-  { code: "ar", name: "العربية (阿语)", region: "Middle East" },
-  { code: "fr", name: "Français (法语)", region: "France" },
-  { code: "ja", name: "日本語 (日语)", region: "Japan" },
-  { code: "pt", name: "Português (葡语)", region: "Brazil / Portugal" },
-  { code: "it", name: "Italiano (意语)", region: "Italy" },
+export const ALL_LOCALES: CustomLocaleItem[] = [
+  { code: "en", name: "English (英文)", region: "Global", dir: "ltr" },
+  { code: "de", name: "Deutsch (德语)", region: "Germany", dir: "ltr" },
+  { code: "es", name: "Español (西语)", region: "Spain / LATAM", dir: "ltr" },
+  { code: "ru", name: "Русский (俄语)", region: "Russia / CIS", dir: "ltr" },
+  { code: "ko", name: "한국어 (韩语)", region: "South Korea", dir: "ltr" },
+  { code: "ar", name: "العربية (阿语)", region: "Middle East", dir: "rtl" },
+  { code: "fr", name: "Français (法语)", region: "France", dir: "ltr" },
+  { code: "ja", name: "日本語 (日语)", region: "Japan", dir: "ltr" },
+  { code: "pt", name: "Português (葡语)", region: "Brazil / Portugal", dir: "ltr" },
+  { code: "it", name: "Italiano (意语)", region: "Italy", dir: "ltr" },
+  { code: "tr", name: "Türkçe (土耳其语)", region: "Turkey", dir: "ltr" },
+  { code: "vi", name: "Tiếng Việt (越南语)", region: "Vietnam", dir: "ltr" },
+  { code: "th", name: "ไทย (泰语)", region: "Thailand", dir: "ltr" },
+  { code: "id", name: "Bahasa Indonesia (印尼语)", region: "Indonesia", dir: "ltr" },
+  { code: "pl", name: "Polski (波兰语)", region: "Poland", dir: "ltr" },
+  { code: "nl", name: "Nederlands (荷兰语)", region: "Netherlands", dir: "ltr" },
 ];
 
 export const DEFAULT_STUDIO_STATE: StudioState = {

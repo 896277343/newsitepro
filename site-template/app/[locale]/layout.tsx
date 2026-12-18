@@ -37,6 +37,7 @@ export default async function LocaleLayout({
           logoText={settings.logoText}
           locale={locale}
           publishedLocales={settings.publishedLocales}
+          customLocales={settings.customLocales}
           labels={{
             home: t["nav.home"],
             products: t["nav.products"],
