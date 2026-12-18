@@ -1,0 +1,20 @@
+# Dependencies & build outputs
+node_modules/
+.next/
+.next-local/
+dist/
+release/
+out/
+coverage/
+
+# Local secrets & runtime data
+.env
+.env.local
+.env.*.local
+site-template/data/
+*.zip
+*.log
+
+# Separate upgraded client project (keep template repo clean)
+sf6inswitchgear-upgraded/
+_sf6_tmp/

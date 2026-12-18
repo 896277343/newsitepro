@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07111b"/>
+      <stop offset="1" stop-color="#123049"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="960" cy="315" r="160" fill="none" stroke="#f97316" stroke-width="14" opacity="0.85"/>
+  <circle cx="960" cy="315" r="105" fill="none" stroke="#f97316" stroke-width="10" opacity="0.55"/>
+  <rect x="72" y="70" width="8" height="36" rx="4" fill="#f97316"/>
+  <text x="98" y="99" fill="#ffffff" font-family="Arial,sans-serif" font-size="32" font-weight="700">B2B INDUSTRIAL TEMPLATE</text>
+  <text x="72" y="285" fill="#ffffff" font-family="Arial,sans-serif" font-size="60" font-weight="700">Engineered Solutions</text>
+  <text x="72" y="360" fill="#cbd5e1" font-family="Arial,sans-serif" font-size="28">SEO-Ready · Multilingual · API-Driven CMS</text>
+</svg>
