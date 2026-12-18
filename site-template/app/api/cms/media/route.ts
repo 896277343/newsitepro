@@ -11,6 +11,7 @@ export async function POST(request: NextRequest) {
     let buffer: Buffer;
     let mimeType = "image/png";
     let originalName = "upload.png";
+    let seoName = "";
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -21,8 +22,15 @@ export async function POST(request: NextRequest) {
       buffer = Buffer.from(await file.arrayBuffer());
       mimeType = file.type || "image/png";
       originalName = file.name || "upload.png";
+      const rawSeo = formData.get("seoName");
+      seoName = typeof rawSeo === "string" ? rawSeo : "";
     } else {
-      const json = (await request.json()) as { dataBase64?: string; mimeType?: string; filename?: string };
+      const json = (await request.json()) as {
+        dataBase64?: string;
+        mimeType?: string;
+        filename?: string;
+        seoName?: string;
+      };
       if (!json.dataBase64) {
         return NextResponse.json({ error: "Missing `dataBase64` field." }, { status: 400 });
       }
@@ -30,9 +38,10 @@ export async function POST(request: NextRequest) {
       buffer = Buffer.from(cleaned, "base64");
       mimeType = json.mimeType || "image/png";
       originalName = json.filename || "upload.png";
+      seoName = json.seoName || "";
     }
 
-    const saved = saveUploadedMedia(buffer, mimeType, originalName);
+    const saved = saveUploadedMedia(buffer, mimeType, originalName, seoName);
     const settings = getSiteSettings();
     return NextResponse.json(
       {

@@ -242,7 +242,12 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/svg+xml": ".svg",
 };
 
-export function saveUploadedMedia(buffer: Buffer, mimeType: string, originalName?: string): { filename: string; url: string } {
+export function saveUploadedMedia(
+  buffer: Buffer,
+  mimeType: string,
+  originalName?: string,
+  seoName?: string
+): { filename: string; url: string } {
   const base = ensureCmsDirectories();
   const ext = ALLOWED_MIME_EXT[mimeType] || path.extname(originalName || "").toLowerCase();
   if (![".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"].includes(ext)) {
@@ -251,16 +256,20 @@ export function saveUploadedMedia(buffer: Buffer, mimeType: string, originalName
   if (buffer.length > 8 * 1024 * 1024) {
     throw new Error("Image exceeds 8MB limit.");
   }
-  const stem = (originalName || "image")
-    .replace(/\.[^.]+$/, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40) || "image";
-  const hash = crypto.randomBytes(4).toString("hex");
-  const filename = `${Date.now()}-${stem}-${hash}${ext}`;
+  const rawName = (seoName || originalName || "image").replace(/\.[^.]+$/, "");
+  const stem =
+    rawName
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]+/g, " ")
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 64) || "image";
+  const hash = crypto.randomBytes(2).toString("hex");
+  const filename = `${stem}-${hash}${ext}`;
   fs.writeFileSync(path.join(base, "uploads", filename), buffer);
-  return { filename, url: `/api/cms/media/${filename}` };
+  return { filename, url: `/images/uploads/${filename}` };
 }
 
 export function readUploadedMedia(filename: string): { buffer: Buffer; contentType: string } | null {

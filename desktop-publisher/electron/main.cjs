@@ -68,6 +68,28 @@ ipcMain.handle("state:load", () => readState());
 ipcMain.handle("state:save", (_event, state) => writeState(state));
 ipcMain.handle("shell:openExternal", (_event, url) => shell.openExternal(url));
 
+// Zero-CORS binary image downloader for auto-localizing pasted external images
+ipcMain.handle("http:fetchBase64", async (_event, url) => {
+  try {
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+      },
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!response.ok) {
+      return { ok: false, error: `HTTP ${response.status}` };
+    }
+    const mimeType = (response.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
+    const buf = Buffer.from(await response.arrayBuffer());
+    const pathname = new URL(url).pathname;
+    const filename = pathname.split("/").pop() || "image.jpg";
+    return { ok: true, base64: buf.toString("base64"), mimeType, filename };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
 // Zero-CORS HTTP proxy for calling any site domain, FastGPT, or AI API
 ipcMain.handle("http:request", async (_event, options) => {
   const { url, method = "GET", headers = {}, body, timeoutMs = 60000 } = options;

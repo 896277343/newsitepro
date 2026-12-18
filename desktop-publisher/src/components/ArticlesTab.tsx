@@ -23,6 +23,7 @@ import {
   fetchSiteArticles,
   fetchSiteSettings,
   generateArticleWithAi,
+  localizeExternalImage,
   openUrlExternal,
   publishSiteArticle,
   translateArticleContentWithAi,
@@ -312,10 +313,17 @@ export function ArticlesTab({ site, aiWriter, translationAi, onNotify, onLog }: 
             <RichEditor
               value={locContent.contentHtml}
               onChange={(html) => updateCurrentLocale({ contentHtml: html })}
-              onUploadImage={async (file) => {
-                const uploaded = await uploadSiteImage(site, file);
+              articleTitle={locContent.title || editing.slug}
+              siteDomain={site.domain}
+              onUploadImage={async (file, seoName) => {
+                const uploaded = await uploadSiteImage(site, file, seoName);
                 return uploaded.absoluteUrl;
               }}
+              onLocalizeExternalImage={async (url, seoName) => {
+                const uploaded = await localizeExternalImage(site, url, seoName);
+                return uploaded.absoluteUrl;
+              }}
+              onNotify={onNotify}
             />
           </div>
 
@@ -368,9 +376,10 @@ export function ArticlesTab({ site, aiWriter, translationAi, onNotify, onLog }: 
                         const f = e.target.files?.[0];
                         if (!f) return;
                         try {
-                          const up = await uploadSiteImage(site, f);
+                          const coverSeoName = (editing.slug || locContent.title || f.name) + "-cover";
+                          const up = await uploadSiteImage(site, f, coverSeoName);
                           setEditing({ ...editing, coverImage: up.url });
-                          onNotify("封面图已上传");
+                          onNotify(`封面图已上传：${up.url}`);
                         } catch (err) {
                           onNotify(err instanceof Error ? err.message : "上传失败", false);
                         }

@@ -20,6 +20,7 @@ declare global {
         body?: unknown;
         timeoutMs?: number;
       }) => Promise<{ ok: boolean; status: number; statusText: string; text: string; json: unknown }>;
+      fetchBase64?: (url: string) => Promise<{ ok: boolean; base64?: string; mimeType?: string; filename?: string; error?: string }>;
       openExternal: (url: string) => Promise<void>;
     };
   }
@@ -147,7 +148,11 @@ export async function deleteSiteArticle(site: SiteProfile, slug: string): Promis
   }
 }
 
-export async function uploadSiteImage(site: SiteProfile, file: File): Promise<{ url: string; absoluteUrl: string }> {
+export async function uploadSiteImage(
+  site: SiteProfile,
+  file: File,
+  seoName?: string
+): Promise<{ url: string; absoluteUrl: string; filename: string }> {
   const dataBase64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
@@ -159,12 +164,54 @@ export async function uploadSiteImage(site: SiteProfile, file: File): Promise<{ 
     url: `${siteBase(site)}/api/cms/media`,
     method: "POST",
     headers: cmsHeaders(site),
-    body: { dataBase64, mimeType: file.type, filename: file.name },
+    body: { dataBase64, mimeType: file.type, filename: file.name, seoName },
   });
   if (!res.ok) {
     throw new Error((res.json as { error?: string } | null)?.error || `Upload HTTP ${res.status}`);
   }
-  return res.json as { url: string; absoluteUrl: string };
+  return res.json as { url: string; absoluteUrl: string; filename: string };
+}
+
+export async function localizeExternalImage(
+  site: SiteProfile,
+  externalUrl: string,
+  seoName?: string
+): Promise<{ url: string; absoluteUrl: string; filename: string }> {
+  let base64 = "";
+  let mimeType = "image/jpeg";
+  let filename = "image.jpg";
+
+  if (window.desktopAPI?.fetchBase64) {
+    const fetched = await window.desktopAPI.fetchBase64(externalUrl);
+    if (!fetched.ok || !fetched.base64) {
+      throw new Error(fetched.error || "Failed to fetch external image");
+    }
+    base64 = fetched.base64;
+    mimeType = fetched.mimeType || "image/jpeg";
+    filename = fetched.filename || "image.jpg";
+  } else {
+    const resp = await fetch(externalUrl);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    mimeType = (resp.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
+    const blob = await resp.blob();
+    base64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Read blob failed"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  const res = await httpRequest({
+    url: `${siteBase(site)}/api/cms/media`,
+    method: "POST",
+    headers: cmsHeaders(site),
+    body: { dataBase64: base64, mimeType, filename, seoName },
+  });
+  if (!res.ok) {
+    throw new Error((res.json as { error?: string } | null)?.error || `Upload HTTP ${res.status}`);
+  }
+  return res.json as { url: string; absoluteUrl: string; filename: string };
 }
 
 export async function fetchSiteSettings(site: SiteProfile): Promise<SiteSettings> {
